@@ -1,0 +1,44 @@
+name: Crea firmware
+
+on:
+  workflow_dispatch:
+    inputs:
+      parola:
+        description: "Parola di attivazione"
+        type: choice
+        default: wn9_jarvis_tts
+        options: [wn9_jarvis_tts, wn9_hiesp]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:release-v6.1
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: mio
+
+      - name: Scarica il firmware XiaoZhi v2.6.0
+        run: git clone --depth 1 --branch v2.6.0 https://github.com/78/xiaozhi-esp32.git xiaozhi
+
+      - name: Aggiungi la faccia
+        run: cp mio/faccia/* xiaozhi/main/boards/freenove-esp32s3-display-2.8-lcd/
+
+      - name: Compila
+        env:
+          PAROLA: ${{ inputs.parola }}
+        run: |
+          source "$IDF_PATH/export.sh"
+          cd xiaozhi
+          python scripts/build.py freenove-esp32s3-display-2.8-lcd \
+            --name freenove-2.8-faccia --language it-IT --wake-word "$PAROLA"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware-faccia
+          path: xiaozhi/build/merged-binary.bin
+          if-no-files-found: error
